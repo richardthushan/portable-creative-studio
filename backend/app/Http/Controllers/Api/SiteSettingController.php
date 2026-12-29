@@ -10,7 +10,14 @@ class SiteSettingController extends Controller
 {
     public function index(): JsonResponse
     {
-        $settings = SiteSetting::pluck('value', 'key');
+        // Only explicitly public site copy is returned. Unknown or secret-like
+        // settings must never be exposed through this public endpoint.
+        $publicKeys = [
+            'business_name', 'tagline', 'phone', 'whatsapp_number', 'email', 'address',
+            'facebook_url', 'instagram_url', 'tiktok_url', 'youtube_url',
+            'ai_trial_text', 'ai_monthly_price', 'currency', 'album_page_price',
+        ];
+        $settings = SiteSetting::whereIn('key', $publicKeys)->pluck('value', 'key');
 
         return response()->json([
             'success' => true,
