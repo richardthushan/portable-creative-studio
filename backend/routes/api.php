@@ -11,6 +11,9 @@ use App\Http\Controllers\Api\AdminAuthController;
 use App\Http\Controllers\Api\AdminEnquiryController;
 use App\Http\Controllers\Api\AdminServiceController;
 use App\Http\Controllers\Api\AdminPortfolioController;
+use App\Http\Controllers\Api\CustomerAuthController;
+use App\Http\Controllers\Api\AdminCustomerRequestController;
+use App\Http\Controllers\Api\AdminOrderController;
 
 
 /*
@@ -24,6 +27,14 @@ Route::post('/admin/login', [
     'login'
 ]);
 
+// Customer authentication is separate from admin token authentication.
+Route::post('/auth/register', [CustomerAuthController::class, 'register'])->middleware('throttle:10,1');
+Route::post('/auth/login', [CustomerAuthController::class, 'login'])->middleware('throttle:10,1');
+Route::post('/auth/forgot-password', [CustomerAuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
+Route::post('/auth/reset-password', [CustomerAuthController::class, 'resetPassword'])->middleware('throttle:5,1');
+Route::post('/auth/google', [CustomerAuthController::class, 'google'])->middleware('throttle:10,1');
+Route::middleware(['auth:sanctum'])->post('/auth/logout', [CustomerAuthController::class, 'logout']);
+
 
 /*
 |--------------------------------------------------------------------------
@@ -32,6 +43,16 @@ Route::post('/admin/login', [
 */
 
 Route::middleware(['auth:sanctum', 'admin'])->group(function () {
+
+    Route::get('/admin/customer-bookings/pending-confirmation', [AdminOrderController::class, 'bookings']);
+    Route::post('/admin/customer-bookings/{booking}/confirm', [AdminOrderController::class, 'confirmBooking'])->whereNumber('booking');
+    Route::get('/admin/customer-orders', [AdminOrderController::class, 'orders']);
+    Route::patch('/admin/customer-orders/{order}', [AdminOrderController::class, 'update'])->whereNumber('order');
+
+    Route::get('/admin/customer-support/tickets', [AdminCustomerRequestController::class, 'tickets']);
+    Route::patch('/admin/customer-support/tickets/{ticket}', [AdminCustomerRequestController::class, 'updateTicket'])->whereNumber('ticket');
+    Route::get('/admin/customer-ai-projects', [AdminCustomerRequestController::class, 'projects']);
+    Route::patch('/admin/customer-ai-projects/{project}', [AdminCustomerRequestController::class, 'updateProject'])->whereNumber('project');
 
     // Logout
     Route::post('/admin/logout', [
