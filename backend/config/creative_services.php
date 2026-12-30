@@ -14,7 +14,7 @@ return [
         'description' => 'Films and event coverage that bring your story to life.',
         'intro' => 'From wedding films to event coverage, we capture the movement and feeling of your occasion.',
         'icon' => 'videography',
-        'portfolio_category_slugs' => [],
+        'portfolio_category_slugs' => ['videography'],
         'subservices' => ['Wedding Films', 'Event Videos', 'Promotional Videos'],
     ],
     'graphic-design' => [
@@ -30,7 +30,7 @@ return [
         'description' => 'Careful editing that shapes footage into a polished story.',
         'intro' => 'We shape your footage with considered pacing, sound, and detail to make a cohesive final video.',
         'icon' => 'editing',
-        'portfolio_category_slugs' => [],
+        'portfolio_category_slugs' => ['video-editing'],
         'subservices' => ['Wedding Film Editing', 'Event Video Editing', 'Promotional Video Editing', 'Reels and Shorts'],
     ],
     'printing-albums' => [

@@ -27,4 +27,14 @@ class PortfolioItem extends Model
     {
         return $this->belongsTo(PortfolioCategory::class, 'portfolio_category_id');
     }
+
+    public function media()
+    {
+        return $this->hasMany(PortfolioMedia::class)->orderBy('display_order')->orderBy('id');
+    }
+
+    public function publishedMedia()
+    {
+        return $this->media()->where('is_published', true);
+    }
 }

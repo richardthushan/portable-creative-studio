@@ -1,0 +1,16 @@
+@extends('layouts.admin')
+@section('title', 'Portfolio / Our Work | PCS Admin')
+@section('page-heading', 'Portfolio / Our Work')
+@section('content')
+<div class="admin-page-intro"><p>Manage the work shown on your service pages.</p><a class="admin-action-button" href="{{ route('admin.portfolio.create') }}">Add portfolio work</a></div>
+@if(session('status'))<div class="admin-flash" role="status">{{ session('status') }}</div>@endif
+<form class="admin-filter-form" method="get"><label>Search <input type="search" name="q" value="{{ request('q') }}" placeholder="Title, description or slug"></label><label>Category <select name="category"><option value="">All categories</option>@foreach($categories as $category)<option value="{{ $category->id }}" @selected((string)request('category') === (string)$category->id)>{{ $category->name }}</option>@endforeach</select></label><label>Status <select name="status"><option value="">All statuses</option><option value="published" @selected(request('status') === 'published')>Published</option><option value="draft" @selected(request('status') === 'draft')>Draft</option></select></label><button class="admin-action-button">Filter</button><a class="admin-secondary-button" href="{{ route('admin.portfolio.index') }}">Clear</a></form>
+<section class="admin-panel admin-portfolio-panel"><div class="admin-portfolio-list">
+@forelse($items as $item)
+<article class="admin-portfolio-row"><div class="admin-portfolio-preview">
+@if($item->media->isNotEmpty()) @php($media = $item->media->firstWhere('is_cover', true) ?: $item->media->first()) @if($media->isVideo())<video muted preload="metadata" src="{{ route('admin.portfolio.media.preview', $media) }}"></video>@else<img src="{{ route('admin.portfolio.media.preview', $media) }}" alt="">@endif
+@elseif($item->image_path)<img src="{{ asset(ltrim($item->thumbnail_path ?: $item->image_path, '/')) }}" alt="">
+@else<span>PCS</span>@endif</div><div class="admin-portfolio-details"><div class="admin-portfolio-title"><h2>{{ $item->title }}</h2><span class="admin-status">{{ $item->is_published ? 'Published' : 'Draft' }}</span></div><p>{{ $item->category?->name ?? 'No category' }} · {{ $item->media->count() + ($item->image_path ? 1 : 0) }} media file(s) · folder created {{ $item->created_at?->format('M j, Y') }}</p>@if($item->description)<p class="admin-portfolio-description">{{ $item->description }}</p>@endif</div><div class="admin-portfolio-actions"><a class="admin-secondary-button" href="{{ route('admin.portfolio.edit', $item) }}">Open folder</a><form method="post" action="{{ route('admin.portfolio.publish', $item) }}">@csrf @method('PATCH')<button class="admin-action-button">{{ $item->is_published ? 'Unpublish folder' : 'Publish folder' }}</button></form><form method="post" action="{{ route('admin.portfolio.destroy', $item) }}" onsubmit="return confirm('Delete the “{{ addslashes($item->title) }}” folder and all {{ $item->media->count() }} media files managed inside it? The original portfolio record and files will be deleted. This cannot be undone.')">@csrf @method('DELETE')<button class="admin-danger-button">Delete folder and media</button></form></div></article>
+@empty<div class="admin-empty"><strong>No portfolio work found</strong><p>Add an item or adjust the current filters.</p></div>@endforelse
+</div>{{ $items->links() }}</section>
+@endsection
