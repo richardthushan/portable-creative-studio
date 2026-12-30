@@ -11,10 +11,12 @@ use App\Http\Controllers\Web\AdminAuthController;
 use App\Http\Controllers\Web\AdminDashboardController;
 use App\Http\Controllers\Web\AdminManagementController;
 use App\Http\Controllers\Web\AdminPortaConfigurationController;
+use App\Http\Controllers\Web\AdminPortfolioController;
 use App\Http\Controllers\Web\UnifiedLoginController;
 use App\Http\Middleware\CustomerOnly;
 use App\Http\Middleware\AdminWebOnly;
 use App\Models\PortfolioItem;
+use App\Models\PortfolioMedia;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -50,7 +52,19 @@ Route::middleware(AdminWebOnly::class)->prefix('admin')->name('admin.')->group(f
     Route::patch('/support/{ticket}', [AdminManagementController::class, 'updateTicket'])->whereNumber('ticket')->name('support.update');
     Route::get('/customer-files', [AdminManagementController::class, 'files'])->name('files.index');
     Route::get('/customer-files/{file}/download', [AdminManagementController::class, 'downloadFile'])->whereNumber('file')->name('files.download');
-    Route::get('/portfolio', [AdminManagementController::class, 'portfolio'])->name('portfolio.index');
+    Route::get('/portfolio', [AdminPortfolioController::class, 'index'])->name('portfolio.index');
+    Route::get('/portfolio/create', [AdminPortfolioController::class, 'create'])->name('portfolio.create');
+    Route::post('/portfolio', [AdminPortfolioController::class, 'store'])->name('portfolio.store');
+    Route::get('/portfolio/{item}/edit', [AdminPortfolioController::class, 'edit'])->whereNumber('item')->name('portfolio.edit');
+    Route::put('/portfolio/{item}', [AdminPortfolioController::class, 'update'])->whereNumber('item')->name('portfolio.update');
+    Route::delete('/portfolio/{item}', [AdminPortfolioController::class, 'destroy'])->whereNumber('item')->name('portfolio.destroy');
+    Route::patch('/portfolio/{item}/publish', [AdminPortfolioController::class, 'togglePublish'])->whereNumber('item')->name('portfolio.publish');
+    Route::delete('/portfolio/{item}/media/{media}', [AdminPortfolioController::class, 'destroyMedia'])->whereNumber('item')->whereNumber('media')->name('portfolio.media.destroy');
+    Route::post('/portfolio/{item}/media', [AdminPortfolioController::class, 'uploadMedia'])->whereNumber('item')->name('portfolio.media.store');
+    Route::put('/portfolio/{item}/media/{media}', [AdminPortfolioController::class, 'updateMedia'])->whereNumber('item')->whereNumber('media')->name('portfolio.media.update');
+    Route::patch('/portfolio/{item}/media/{media}/publish', [AdminPortfolioController::class, 'toggleMediaPublish'])->whereNumber('item')->whereNumber('media')->name('portfolio.media.publish');
+    Route::patch('/portfolio/{item}/media/{media}/cover', [AdminPortfolioController::class, 'setCover'])->whereNumber('item')->whereNumber('media')->name('portfolio.media.cover');
+    Route::get('/portfolio/media/{media}/preview', [AdminPortfolioController::class, 'previewMedia'])->whereNumber('media')->name('portfolio.media.preview');
     Route::get('/notifications', [AdminManagementController::class, 'notifications'])->name('notifications.index');
     Route::get('/settings', [AdminManagementController::class, 'settings'])->name('settings.index');
     Route::put('/settings', [AdminManagementController::class, 'updateSettings'])->name('settings.update');
@@ -66,8 +80,9 @@ Route::get('/services/{service}', function (string $service) {
     $projects = collect();
     $categorySlugs = $services[$serviceKey]['portfolio_category_slugs'];
     if ($categorySlugs && Schema::hasTable('portfolio_items') && Schema::hasTable('portfolio_categories')) {
-        $projects = PortfolioItem::with('category')
+        $projects = PortfolioItem::with(['category', 'media' => fn ($query) => $query->where('is_published', true)])
             ->where('is_published', true)
+            ->where(fn ($query) => $query->whereNotNull('image_path')->orWhereHas('media', fn ($media) => $media->where('is_published', true)))
             ->whereHas('category', fn ($query) => $query->whereIn('slug', $categorySlugs))
             ->orderBy('display_order')
             ->get()
@@ -80,6 +95,27 @@ Route::get('/services/{service}', function (string $service) {
         'projects' => $projects,
     ]);
 })->name('services.show');
+
+Route::get('/services/{service}/portfolio/{item}', function (string $service, PortfolioItem $item) {
+    $services = config('creative_services');
+    $serviceKey = $service === 'printing' ? 'printing-albums' : $service;
+    abort_unless(isset($services[$serviceKey]) && $serviceKey !== 'ai-services', 404);
+    abort_unless($item->is_published && ($item->image_path || $item->publishedMedia()->exists()) && $item->category && in_array($item->category->slug, $services[$serviceKey]['portfolio_category_slugs'], true), 404);
+    $item->load(['category', 'media' => fn ($query) => $query->where('is_published', true)]);
+
+    return view('public.portfolio-project', ['service' => $services[$serviceKey], 'serviceSlug' => $serviceKey, 'item' => $item]);
+})->whereNumber('item')->name('services.portfolio.show');
+
+Route::get('/portfolio/media/{media}', function (PortfolioMedia $media) {
+    abort_unless($media->is_published && $media->item()->where('is_published', true)->exists(), 404);
+    abort_unless(\Illuminate\Support\Facades\Storage::disk('local')->exists($media->path), 404);
+
+    return \Illuminate\Support\Facades\Storage::disk('local')->response($media->path, null, [
+        'Content-Type' => $media->mime_type,
+        'X-Content-Type-Options' => 'nosniff',
+        'Cache-Control' => 'no-store',
+    ]);
+})->whereNumber('media')->name('portfolio.media.public');
 
 Route::get('/login', function (Request $request) {
     $next = $request->query('next');

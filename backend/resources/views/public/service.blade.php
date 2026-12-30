@@ -26,17 +26,24 @@
                 @foreach ($projects as $item)
                     @php
                         $projectPath = $item->image_path;
-                        $isVideo = $projectPath && preg_match('/\.(mp4|webm|ogg)(\?.*)?$/i', $projectPath);
+                        $isVideo = $projectPath && preg_match('/\.(mp4|webm|ogg|ogv|mov)(\?.*)?$/i', $projectPath);
                         $mediaPath = $isVideo ? $projectPath : ($item->thumbnail_path ?: $projectPath);
                         $localMediaPath = $mediaPath ? ltrim($mediaPath, '/') : null;
                         $mediaExists = $localMediaPath && !str_contains($localMediaPath, '..') && is_file(public_path($localMediaPath));
                         $mediaUrl = $mediaExists ? asset($localMediaPath) : null;
                         $posterPath = $item->thumbnail_path ? ltrim($item->thumbnail_path, '/') : null;
                         $posterExists = $posterPath && !str_contains($posterPath, '..') && is_file(public_path($posterPath));
+                        $newMedia = $item->media->sortByDesc('is_cover')->values();
                     @endphp
                     <article class="work-card">
                         <div class="work-media">
-                            @if ($mediaUrl && $isVideo)
+                            @if ($newMedia->isNotEmpty() && $newMedia->first()->isVideo())
+                                @php($firstMedia = $newMedia->first())
+                                <video controls preload="metadata" aria-label="{{ $item->title }}"><source src="{{ route('portfolio.media.public', $firstMedia) }}" type="{{ $firstMedia->mime_type }}">Your browser does not support video playback.</video>
+                            @elseif ($newMedia->isNotEmpty())
+                                @php($firstMedia = $newMedia->first())
+                                <img src="{{ route('portfolio.media.public', $firstMedia) }}" alt="{{ $item->title }}" loading="lazy">
+                            @elseif ($mediaUrl && $isVideo)
                                 <video controls preload="metadata" aria-label="{{ $item->title }}" @if($posterExists) poster="{{ asset($posterPath) }}" @endif><source src="{{ $mediaUrl }}">Your browser does not support video playback.</video>
                             @elseif ($mediaUrl)
                                 <img src="{{ $mediaUrl }}" alt="{{ $item->title }}" loading="lazy">
@@ -44,7 +51,15 @@
                                 <div class="work-media-empty"><span class="eyebrow">{{ $item->category?->name ?? $service['title'] }}</span></div>
                             @endif
                         </div>
+                        @if ($newMedia->count() > 1)
+                            <div class="work-media-thumbnails" aria-label="Additional project media">
+                                @foreach ($newMedia->skip(1) as $extraMedia)
+                                    <a href="{{ route('portfolio.media.public', $extraMedia) }}" target="_blank" rel="noopener" aria-label="Open {{ $extraMedia->isVideo() ? 'video' : 'photo' }} for {{ $item->title }}">{{ $extraMedia->isVideo() ? '▶ Video' : 'View photo' }}</a>
+                                @endforeach
+                            </div>
+                        @endif
                         <div class="work-card-copy"><p class="eyebrow">{{ $item->category?->name ?? $service['title'] }}</p><h3>{{ $item->title }}</h3>@if ($item->description)<p>{{ $item->description }}</p>@endif</div>
+                        <a class="portfolio-project-link" href="{{ route('services.portfolio.show', ['service' => $service['route_slug'] ?? $serviceSlug, 'item' => $item]) }}">Open project gallery <span aria-hidden="true">&rarr;</span></a>
                     </article>
                 @endforeach
             </div>

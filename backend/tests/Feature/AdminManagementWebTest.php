@@ -84,7 +84,10 @@ class AdminManagementWebTest extends TestCase
         Storage::disk('local')->put($path, 'pdf bytes');
         $file = CustomerFile::create(['user_id' => $customer->id, 'path' => $path, 'original_name' => 'file.pdf', 'mime_type' => 'application/pdf', 'size' => 9]);
         $this->actingAs($admin)->get(route('admin.files.download', $file))->assertOk();
-        $category = PortfolioCategory::create(['name' => 'Photography', 'slug' => 'photography', 'is_active' => true, 'display_order' => 1]);
+        $category = PortfolioCategory::query()->firstOrCreate(
+            ['slug' => 'photography'],
+            ['name' => 'Photography', 'is_active' => true, 'display_order' => 1],
+        );
         PortfolioItem::create(['portfolio_category_id' => $category->id, 'title' => 'Existing item', 'slug' => 'existing-item', 'image_path' => 'uploads/portfolio/existing.jpg', 'thumbnail_path' => 'uploads/portfolio/existing.jpg', 'is_featured' => false, 'is_published' => true, 'display_order' => 1]);
         $this->get('/admin/portfolio')->assertOk()->assertSee('Existing item');
     }
